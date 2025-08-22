@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>FATRCM</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+
+
+
+
+  <style>
+    .glass-btn {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.2);
+      transition: all 0.3s ease;
+    }
+    .glass-btn:hover {
+      background: rgba(255,255,255,0.15);
+      transform: scale(1.05);
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-gray-900 to-blue-900 text-white min-h-screen flex">
+
+  <!-- Sidebar 25% -->
+  <div class="w-1/4 p-4 bg-gray-800 flex flex-col gap-4">
+    <h2 class="text-xl font-bold text-blue-400 mb-4">📁 Upload & Search</h2>
+
+
+
+
+    <!-- File Upload -->
+    <div id="fileInputContainer">
+      <input id="fileInput" type="file" accept=".xlsx"
+             class="block w-full text-sm text-gray-300 file:mr-4 file:py-2 file:px-4
+             file:rounded-full file:border-0
+             file:text-sm file:font-semibold
+             file:bg-blue-600 file:text-white
+             hover:file:bg-blue-700 cursor-pointer"/>
+      <div id="fileFeedback" class="hidden p-2 mt-2 rounded text-center font-medium"></div>
+    </div>
+
+
+    <!-- رفع ملف Consumables -->
+<div class="mb-4">
+  <label class="block mb-1 text-sm font-semibold text-gray-300">📤 Upload Consumables.xlsx</label>
+  <input type="file" id="uploadConsumablesFile" accept=".xlsx" class="text-sm text-gray-200" />
+</div>
+
+
+<!-- Log Box -->
+<div id="logBox" class="bg-black text-green-400 p-3 rounded-lg mb-4 h-32 overflow-auto text-xs font-mono">
+  <p>📋 Log started...</p>
+</div>
+
+
+    <!-- Search Patient -->
+    <div>
+      <input id="searchInput" type="text" placeholder="Enter Patient Name"
+             class="w-full p-2 rounded-lg text-black mb-2"/>
+      <div id="searchResults" class="mt-2"></div>
+    </div>
+
+    <!-- File Log -->
+    <div id="fileLog" class="bg-black text-green-400 text-sm p-2 rounded mt-auto overflow-auto max-h-40 hidden"></div>
+  </div>
+
+  <!-- Flexible content area 75% -->
+  <div class="flex flex-1 h-full flex-col">
+    <!-- Main Menu -->
+
+    
+<!-- Patient Info Bar -->
+<div id="selectedPatientBar" class="hidden bg-blue-600 p-2 rounded text-white mb-2 flex justify-between">
+  <span>Patient: <strong id="selectedPatientName"></strong> | Medno: <strong id="selectedPatientMedno"></strong></span>
+</div>
+
+    <div id="mainMenu" class="flex-1 p-4 overflow-auto">
+      <button id="openPatientProcedures" class="glass-btn px-4 py-2 rounded-full flex items-center gap-2 mb-2">
+        🧾 Patient Cat. by Procedures Sub-Sub
+      </button>
+
+<!-- Main Buttons -->
+<button id="openPerDayModule" class="glass-btn px-4 py-2 rounded-full">
+  ⏰ Per Day Service Interruption
+</button>
+
+<!-- زرار جديد -->
+<button id="openGlucometerModule" class="glass-btn px-4 py-2 rounded-full">
+  🩸 Glucometer Compliance Check
+</button>
+
+
+<!-- زرار جديد موحّد الشكل -->
+<button id="openDisposablesModule" class="glass-btn px-4 py-2 rounded-full flex items-center gap-2 mb-2">
+  📦 Disposables Checkup
+</button>
+
+
+
+<!-- زرار جديد موحّد الشكل -->
+<button id="openABGModule" class="glass-btn px-4 py-2 rounded-full flex items-center gap-2 mb-2">
+  🫁 ABG Compliance Check
+</button>
+
+
+
+
+      <!-- أزرار إضافية هنا -->
+    </div>
+
+<!-- Modal Overlay -->
+
+
+<!-- ABG Module -->
+<div id="abgModule" class="hidden flex-1 flex flex-col p-4 overflow-auto">
+  <button id="backFromABG" class="bg-gray-500 px-2 py-1 rounded mb-2">🔙 Back</button>
+  <div id="abgContent" class="flex-1 overflow-auto"></div>
+</div>
+
+
+
+
+<div id="chartModal" class="hidden fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-2">
+  <div class="bg-gray-800 text-white p-4 rounded-lg w-full max-w-4xl max-h-[90vh] overflow-auto relative">
+    <!-- زر Screenshot -->
+    <button id="screenshotBtn" class="absolute top-2 right-2 bg-green-600 hover:bg-green-700 px-3 py-1 rounded text-sm">
+      📸 Screenshot
+    </button>
+
+    <h3 class="font-bold mb-2 text-lg" id="modalPatientName"></h3>
+    <p class="mb-1"><strong>Generic:</strong> <span id="modalGenericName"></span></p>
+    <p class="mb-2"><strong>Issued Qty:</strong> <span id="modalIssuedQty"></span></p>
+    <p class="mb-2" id="modalAvgConsumption"></p>
+
+    <h4 class="font-semibold mt-2">History:</h4>
+    <div class="overflow-auto">
+      <table class="min-w-full text-sm text-left text-white">
+        <thead class="bg-gray-700 sticky top-0">
+          <tr>
+            <th class="px-2 py-1">Date</th>
+            <th class="px-2 py-1">Staff</th>
+            <th class="px-2 py-1">Qty</th>
+            <th class="px-2 py-1">% vs Avg</th>
+          </tr>
+        </thead>
+        <tbody id="modalHistory"></tbody>
+      </table>
+    </div>
+
+    <button id="closeModal" class="mt-3 bg-red-600 px-3 py-1 rounded hover:bg-red-700">Close</button>
+  </div>
+</div>
+
+
+    <!-- مكان الموديول -->
+<div id="disposablesModule" class="hidden p-4">
+    <div id="chartContainer" class="mb-4">
+    <canvas id="genericChart" width="400" height="200"></canvas>
+  </div>
+
+  <button id="backFromDisposables" 
+          class="mb-4 bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded-lg">
+    ⬅ Back
+  </button>
+  <div id="disposablesContent"></div>
+  <!-- مكان الرسم البياني -->
+
+
+
+
+</div>
+
+<!-- Per Day Module -->
+<div id="perDayModule" class="hidden flex-1 flex flex-col p-4 overflow-auto">
+  <button id="backFromPerDay" class="bg-gray-500 px-2 py-1 rounded mb-2">🔙 Back</button>
+  <div id="perDayContent" class="flex-1 overflow-auto"></div>
+</div>
+<!-- Glucometer Module -->
+
+
+<div id="glucometerModule" class="hidden flex-1 flex flex-col p-4 overflow-auto">
+  <button id="backFromGlucometer" class="bg-gray-500 px-2 py-1 rounded mb-2">🔙 Back</button>
+  <div id="glucometerContent" class="flex-1 overflow-auto"></div>
+</div>
+
+    <!-- Patient Procedures Module -->
+    <div id="patientProceduresModule" class="hidden flex-1 flex flex-col p-4 overflow-auto">
+      <button id="backToMenu" class="bg-gray-500 hover:bg-gray-600 text-white px-3 py-1 rounded mb-4">🔙 Back</button>
+      <div id="contentArea" class="flex-1 overflow-auto"></div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/loader.js"></script>
+  <script src="js/excelLoader.js"></script>
+  <script src="js/searchPatient.js"></script>
+  <script src="js/patientProcedures.js"></script>
+  <script src="js/exportExcel.js"></script>
+<script src="js/perDayService.js" defer></script>
+<script src="js/glucometerCompliance.js"></script>
+<script src="js/disposablescheckup.js" defer></script>
+<script src="js/abgCompliance.js" defer></script>
+
+<script src="js/log.js"></script>
+
+
+
+</body>
+</html>
